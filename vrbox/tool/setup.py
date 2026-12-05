@@ -50,4 +50,16 @@ for name, pattern, value in (
     path = root / name
     if path.exists():
         path.write_text(re.sub(pattern, value, path.read_text(encoding="utf-8")), encoding="utf-8")
+# L'outil lint d'Android plante sur le plugin caméra : on saute cette
+# vérification facultative des versions release.
+gradle = root / "android/build.gradle.kts"
+text = gradle.read_text(encoding="utf-8")
+if "lintVital" not in text:
+    gradle.write_text(text + """
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital")) enabled = false
+    }
+}
+""", encoding="utf-8")
 print("Projet prêt.")
