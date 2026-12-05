@@ -62,4 +62,13 @@ subprojects {
     }
 }
 """, encoding="utf-8")
+# Bibliothèques natives compressées puis extraites à l'installation : évite le
+# refus « package non valide » dû à leur alignement dans l'APK.
+app_gradle = root / "android/app/build.gradle.kts"
+text = app_gradle.read_text(encoding="utf-8")
+if "useLegacyPackaging" not in text:
+    app_gradle.write_text(
+        text + "\nandroid {\n    packaging {\n        jniLibs {\n"
+        "            useLegacyPackaging = true\n        }\n    }\n}\n",
+        encoding="utf-8")
 print("Projet prêt.")
