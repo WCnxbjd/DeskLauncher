@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'apps.dart';
 import 'gaze.dart';
 import 'head_tracker.dart';
+import 'mr_camera.dart';
 import 'vr_view.dart';
 
 Future<void> main() async {
@@ -31,6 +32,13 @@ class _VrHomeState extends State<VrHome> with WidgetsBindingObserver {
   final _gaze = Gaze();
   final _clock = Stopwatch()..start();
   final _subs = <StreamSubscription<Object>>[];
+  late final _mr = MrCamera(
+    onPinch: _onPinch,
+    onError: (m) {
+      if (mounted) setState(() => _message = m);
+    },
+  );
+  Size _eyeSize = Size.zero;
   List<AppEntry> _apps = const [];
   String? _message = 'Chargement…';
   int _page = 0;
@@ -39,7 +47,21 @@ class _VrHomeState extends State<VrHome> with WidgetsBindingObserver {
 
   int get _pages => max(1, (_apps.length / perPage).ceil());
   List<AppEntry> get _visible => _apps.skip(_page * perPage).take(perPage).toList();
-  Offset get _cursor => Offset(0.5 + _tracker.x * 0.47, 0.5 + _tracker.y * 0.47);
+  // La main est prioritaire ; sans main visible, on vise avec la tête.
+  Offset get _cursor =>
+      _mr.cursor(_eyeSize) ?? Offset(0.5 + _tracker.x * 0.47, 0.5 + _tracker.y * 0.47);
+
+  int? get _hovered {
+    for (final entry in targetRects(_visible.length).entries) {
+      if (entry.value.contains(_cursor)) return entry.key;
+    }
+    return null;
+  }
+
+  void _onPinch() {
+    final hit = _hovered;
+    if (hit != null && _active && mounted) _activate(hit);
+  }
 
   @override
   void initState() {
@@ -47,6 +69,7 @@ class _VrHomeState extends State<VrHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WakelockPlus.enable();
     _load();
+    _mr.start();
     _subs.add(accelerometerEventStream().listen((e) {
       if (e.x.abs() > 5) _tracker.flip = e.x > 0 ? 1 : -1;
     }, onError: (_) {}));
@@ -77,11 +100,9 @@ class _VrHomeState extends State<VrHome> with WidgetsBindingObserver {
     _last = now;
     if (!_active || !mounted) return;
     _tracker.update(e.x, e.y, dt);
-    int? hit;
-    for (final entry in targetRects(_visible.length).entries) {
-      if (entry.value.contains(_cursor)) hit = entry.key;
-    }
-    final fired = _gaze.update(hit, dt);
+    // Avec une main visible, seul le pincement valide.
+    final hand = _mr.pointer.position != null;
+    final fired = _gaze.update(hand ? null : _hovered, dt);
     if (fired != null) _activate(fired);
     setState(() {});
   }
@@ -109,6 +130,9 @@ class _VrHomeState extends State<VrHome> with WidgetsBindingObserver {
       _gaze.reset();
       _tracker.recenter();
       _load();
+      _mr.start();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _mr.stop();
     }
   }
 
@@ -118,6 +142,7 @@ class _VrHomeState extends State<VrHome> with WidgetsBindingObserver {
       s.cancel();
     }
     WidgetsBinding.instance.removeObserver(this);
+    _mr.dispose();
     WakelockPlus.disable();
     super.dispose();
   }
@@ -126,13 +151,20 @@ class _VrHomeState extends State<VrHome> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     Widget eye() => Expanded(
           child: ClipRect(
-            child: EyeView(
-              apps: _visible,
-              title: _message ?? 'Mes applications ${_page + 1}/$_pages',
-              cursor: _cursor,
-              target: _gaze.target,
-              progress: _gaze.progress,
-            ),
+            child: LayoutBuilder(builder: (context, box) {
+              _eyeSize = box.biggest;
+              final hand = _mr.pointer.position != null;
+              return Stack(fit: StackFit.expand, children: [
+                _mr.preview(),
+                EyeView(
+                  apps: _visible,
+                  title: _message ?? 'Mes applications ${_page + 1}/$_pages',
+                  cursor: _cursor,
+                  target: hand ? _hovered : _gaze.target,
+                  progress: hand ? (_mr.pointer.pinched ? 1 : 0) : _gaze.progress,
+                ),
+              ]);
+            }),
           ),
         );
     return Scaffold(

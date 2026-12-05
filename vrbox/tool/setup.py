@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Génère les dossiers android/ et ios/ puis ajoute le code Android."""
 import pathlib
+import plistlib
+import re
 import shutil
 import subprocess
 
@@ -32,4 +34,20 @@ if "<queries>\n        <intent>\n            <action android:name=\"android.inte
     else:
         text = text.replace("</manifest>", f"    {query}\n    </queries>\n</manifest>")
     manifest.write_text(text, encoding="utf-8")
+# iOS : autorisation caméra et version minimale 15 (suivi des mains).
+plist_path = root / "ios/Runner/Info.plist"
+with plist_path.open("rb") as f:
+    plist = plistlib.load(f)
+plist["NSCameraUsageDescription"] = "La caméra affiche la pièce et suit tes mains."
+with plist_path.open("wb") as f:
+    plistlib.dump(plist, f)
+
+for name, pattern, value in (
+    ("ios/Runner.xcodeproj/project.pbxproj",
+     r"IPHONEOS_DEPLOYMENT_TARGET = [\d.]+;", "IPHONEOS_DEPLOYMENT_TARGET = 15.0;"),
+    ("ios/Podfile", r"(?m)^#?\s*platform :ios.*$", "platform :ios, '15.0'"),
+):
+    path = root / name
+    if path.exists():
+        path.write_text(re.sub(pattern, value, path.read_text(encoding="utf-8")), encoding="utf-8")
 print("Projet prêt.")

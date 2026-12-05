@@ -56,7 +56,7 @@ class EyeView extends StatelessWidget {
             margin: const EdgeInsets.all(3),
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: target == id ? const Color(0xFF2F6BFF) : const Color(0xFF1B1F2A),
+              color: target == id ? const Color(0xFF2F6BFF) : const Color(0xB31B1F2A),
               borderRadius: BorderRadius.circular(10),
             ),
             child: child,
