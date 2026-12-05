@@ -52,11 +52,11 @@ class DesktopViewModel(app: Application) : AndroidViewModel(app) {
     private var saveJob: Job? = null
     private var nextId = 1
 
-    fun setWallpaper(i: Int) {
+    fun chooseWallpaper(i: Int) {
         wallpaper = i; prefs.wallpaper = i
     }
 
-    fun setDark(v: Boolean) {
+    fun chooseDark(v: Boolean) {
         dark = v; prefs.dark = v
     }
 

@@ -57,7 +57,7 @@ fun SettingsApp(vm: DesktopViewModel) {
                             .clip(shape)
                             .background(wp.brush)
                             .border(if (sel) 3.dp else 1.dp, if (sel) pal.accent else pal.border, shape)
-                            .clickable { vm.setWallpaper(i) }
+                            .clickable { vm.chooseWallpaper(i) }
                     )
                     Spacer(Modifier.height(4.dp))
                     Txt(wp.name, size = 11.sp, color = if (sel) pal.text else pal.sub, maxLines = 1)
@@ -68,8 +68,8 @@ fun SettingsApp(vm: DesktopViewModel) {
         Spacer(Modifier.height(6.dp))
         Title("Thème")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("☀️ Clair", !vm.dark) { vm.setDark(false) }
-            Pill("🌙 Sombre", vm.dark) { vm.setDark(true) }
+            Pill("☀️ Clair", !vm.dark) { vm.chooseDark(false) }
+            Pill("🌙 Sombre", vm.dark) { vm.chooseDark(true) }
         }
 
         Spacer(Modifier.height(6.dp))
