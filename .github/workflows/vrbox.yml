@@ -9,8 +9,6 @@ on:
 
 jobs:
   android:
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,14 +31,6 @@ jobs:
           name: vrbox-android
           path: vrbox/build/app/outputs/flutter-apk/app-release.apk
 
-      - name: Publier le lien d'installation
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/vrbox'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp build/app/outputs/flutter-apk/app-release.apk VRBox.apk
-          gh release delete vrbox-apk --yes --cleanup-tag || true
-          gh release create vrbox-apk VRBox.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "VR Box (Android)" --notes "APK de test de VR Box."
   ios:
     runs-on: macos-latest
     defaults:
@@ -53,3 +43,34 @@ jobs:
           channel: stable
       - run: python3 tool/setup.py
       - run: flutter build ios --release --no-codesign
+      - name: Créer le fichier IPA (non signé)
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry VRBox-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vrbox-ios
+          path: vrbox/VRBox-unsigned.ipa
+
+  publish:
+    needs: [android, ios]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/vrbox'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vrbox-android
+      - uses: actions/download-artifact@v4
+        with:
+          name: vrbox-ios
+      - name: Publier les liens d'installation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv app-release.apk VRBox.apk
+          gh release delete vrbox-apk --yes --cleanup-tag || true
+          gh release create vrbox-apk VRBox.apk VRBox-unsigned.ipa --target "$GITHUB_SHA" --prerelease --latest=false --title "VR Box (Android et iOS)" --notes "Versions de test. L'IPA n'est pas signé : il faut le signer avec son identifiant Apple (Sideloadly ou AltStore)."
