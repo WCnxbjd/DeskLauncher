@@ -9,6 +9,8 @@ on:
 
 jobs:
   android:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,6 +33,14 @@ jobs:
           name: vrbox-android
           path: vrbox/build/app/outputs/flutter-apk/app-release.apk
 
+      - name: Publier le lien d'installation
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/vrbox'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk VRBox.apk
+          gh release delete vrbox-apk --yes --cleanup-tag || true
+          gh release create vrbox-apk VRBox.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "VR Box (Android)" --notes "APK de test de VR Box."
   ios:
     runs-on: macos-latest
     defaults:
