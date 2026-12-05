@@ -1,0 +1,4 @@
+# Règles d analyse par défaut de Dart.
+analyzer:
+  exclude:
+    - build/**
